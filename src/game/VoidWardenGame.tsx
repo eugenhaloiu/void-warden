@@ -1,7 +1,7 @@
 'use dom';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { computeHeroStats, DEFAULT_PROFILE, ITEMS, RARITY_COLORS } from '../data/items';
+import { computeHeroStats, DEFAULT_PROFILE, getItemById, ITEMS, RARITY_COLORS } from '../data/items';
 import type {
   GearItem,
   HapticKind,
@@ -10,6 +10,7 @@ import type {
   PlayerProfile,
   SkillId,
 } from '../types/game';
+import { ART_ASSETS } from './artAssets';
 import { VoidWardenEngine } from './engine';
 
 interface VoidWardenGameProps {
@@ -21,85 +22,179 @@ interface VoidWardenGameProps {
   onSaveProfile: (profile: PlayerProfile) => Promise<void>;
 }
 
+/**
+ * Rich multi-layered painted-look dark-fantasy RPG ability icons
+ */
 function SkillIcon({ id }: { id: SkillId }) {
   if (id === 'volley') {
     return (
-      <svg viewBox="0 0 36 36" width="28" height="28">
-        <path d="M7 29 L27 9 M27 9 L20 9 M27 9 L27 16" stroke="#38f6ff" strokeWidth="2.8" fill="none" strokeLinecap="round" />
-        <path d="M4 21 L22 5" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-        <path d="M15 32 L31 14" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
+      <svg viewBox="0 0 44 44" width="38" height="38">
+        <defs>
+          <radialGradient id="sv_bg" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#061224" stopOpacity="1" />
+          </radialGradient>
+          <linearGradient id="sv_beam" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.2" />
+            <stop offset="60%" stopColor="#7dd3fc" />
+            <stop offset="100%" stopColor="#ffffff" />
+          </linearGradient>
+        </defs>
+        <rect width="44" height="44" fill="url(#sv_bg)" />
+        <path d="M5 35 L33 9" stroke="url(#sv_beam)" strokeWidth="4" strokeLinecap="round" />
+        <path d="M4 23 L25 6" stroke="url(#sv_beam)" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M16 39 L37 18" stroke="url(#sv_beam)" strokeWidth="2.6" strokeLinecap="round" />
+        <polygon points="36,6 27,10 32,15" fill="#e0f2fe" />
+        <polygon points="28,4 20,7 24,11" fill="#bae6fd" />
+        <polygon points="40,15 32,18 36,22" fill="#bae6fd" />
       </svg>
     );
   }
   if (id === 'frost') {
     return (
-      <svg viewBox="0 0 36 36" width="28" height="28">
-        <polygon points="18,4 23,18 18,32 13,18" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
-        <polygon points="10,13 15,24 8,30 6,21" fill="#0ea5e9" stroke="#bae6fd" strokeWidth="1.2" />
-        <polygon points="26,13 30,21 28,30 21,24" fill="#0ea5e9" stroke="#bae6fd" strokeWidth="1.2" />
+      <svg viewBox="0 0 44 44" width="38" height="38">
+        <defs>
+          <radialGradient id="fr_bg" cx="50%" cy="65%" r="65%">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.7" />
+            <stop offset="100%" stopColor="#071326" />
+          </radialGradient>
+          <linearGradient id="fr_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f0f9ff" />
+            <stop offset="45%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#1d4ed8" />
+          </linearGradient>
+        </defs>
+        <rect width="44" height="44" fill="url(#fr_bg)" />
+        <polygon points="22,4 29,24 22,39 15,24" fill="url(#fr_ice)" stroke="#e0f2fe" strokeWidth="1.2" />
+        <polygon points="11,14 17,28 10,38 6,25" fill="url(#fr_ice)" stroke="#bae6fd" strokeWidth="1" />
+        <polygon points="33,14 38,25 34,38 27,28" fill="url(#fr_ice)" stroke="#bae6fd" strokeWidth="1" />
+        <circle cx="22" cy="18" r="2.2" fill="#ffffff" />
       </svg>
     );
   }
   if (id === 'nova') {
     return (
-      <svg viewBox="0 0 36 36" width="28" height="28">
-        <circle cx="18" cy="18" r="11" fill="none" stroke="#c084fc" strokeWidth="2.4" strokeDasharray="5 3" />
-        <circle cx="18" cy="18" r="6" fill="#7c3aed" stroke="#38f6ff" strokeWidth="2" />
-        <circle cx="18" cy="18" r="2.5" fill="#ffffff" />
+      <svg viewBox="0 0 44 44" width="38" height="38">
+        <defs>
+          <radialGradient id="nv_bg" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="28%" stopColor="#38f6ff" />
+            <stop offset="58%" stopColor="#6d28d9" />
+            <stop offset="100%" stopColor="#0b061a" />
+          </radialGradient>
+        </defs>
+        <rect width="44" height="44" fill="url(#nv_bg)" />
+        <circle cx="22" cy="22" r="14" fill="none" stroke="#c084fc" strokeWidth="2.2" strokeDasharray="6 3" />
+        <circle cx="22" cy="22" r="8.5" fill="none" stroke="#7dd3fc" strokeWidth="2" />
+        <path d="M22 4 L24 16 L36 14 L26 22 L36 30 L24 28 L22 40 L20 28 L8 30 L18 22 L8 14 L20 16 Z" fill="#e0f2fe" opacity="0.82" />
       </svg>
     );
   }
   if (id === 'dash') {
     return (
-      <svg viewBox="0 0 36 36" width="28" height="28">
-        <path d="M6 24 C12 18 18 14 29 10 L24 20 L31 20 L14 30 L18 21 Z" fill="#2dd4bf" stroke="#ccfbf1" strokeWidth="1.4" />
+      <svg viewBox="0 0 44 44" width="38" height="38">
+        <defs>
+          <linearGradient id="ds_bg" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#042f2e" />
+            <stop offset="100%" stopColor="#0d9488" />
+          </linearGradient>
+        </defs>
+        <rect width="44" height="44" fill="url(#ds_bg)" />
+        <path d="M6 31 C14 23 22 17 36 10 L28 22 L37 22 L16 37 L21 25 Z" fill="#5eead4" stroke="#f0fdfa" strokeWidth="1.4" />
+        <path d="M5 20 L18 13" stroke="#99f6e4" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 36 36" width="28" height="28">
-      <path d="M14 7 H22 V12 L27 21 C28 26 24 30 18 30 C12 30 8 26 9 21 L14 12 Z" fill="#dc2626" stroke="#fca5a5" strokeWidth="1.8" />
-      <rect x="13" y="5" width="10" height="3" rx="1" fill="#fbbf24" />
-      <circle cx="15" cy="21" r="2.2" fill="#fecaca" opacity="0.7" />
+    <svg viewBox="0 0 44 44" width="38" height="38">
+      <defs>
+        <radialGradient id="pt_bg" cx="50%" cy="60%" r="60%">
+          <stop offset="0%" stopColor="#991b1b" />
+          <stop offset="100%" stopColor="#170608" />
+        </radialGradient>
+        <radialGradient id="pt_liq" cx="38%" cy="38%" r="65%">
+          <stop offset="0%" stopColor="#fca5a5" />
+          <stop offset="40%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#7f1d1d" />
+        </radialGradient>
+      </defs>
+      <rect width="44" height="44" fill="url(#pt_bg)" />
+      <rect x="17" y="5" width="10" height="4" rx="1.5" fill="#fbbf24" stroke="#78350f" strokeWidth="1" />
+      <path d="M18 9 H26 V15 L33 25 C34.5 31 29.5 37 22 37 C14.5 37 9.5 31 11 25 L18 15 Z" fill="url(#pt_liq)" stroke="#fecaca" strokeWidth="1.6" />
+      <ellipse cx="18" cy="24" rx="3" ry="4.5" fill="#ffffff" opacity="0.38" transform="rotate(-18 18 24)" />
     </svg>
   );
 }
 
+/**
+ * Rich shaded dark-fantasy RPG equipment icons for the Inventory grid
+ */
 function ItemGlyph({ item }: { item: GearItem }) {
   const accent = item.visual.glowColor;
   const base = item.visual.primaryColor;
+  const uid = item.id;
   if (item.slot === 'weapon') {
     return (
-      <svg viewBox="0 0 40 40" width="32" height="32">
-        <path d="M11 31 Q29 24 29 9" fill="none" stroke={accent} strokeWidth="3.2" strokeLinecap="round" />
-        <line x1="11" y1="31" x2="29" y2="9" stroke="#e2e8f0" strokeWidth="1.3" opacity="0.75" />
-        <line x1="9" y1="11" x2="31" y2="30" stroke={base} strokeWidth="2.4" strokeLinecap="round" />
-        <polygon points="33,32 25,29 29,24" fill={accent} />
+      <svg viewBox="0 0 48 48" width="40" height="40">
+        <defs>
+          <radialGradient id={`g_${uid}`} cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#09090b" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="24" cy="24" r="22" fill={`url(#g_${uid})`} />
+        <path d="M11 38 Q35 30 36 10" fill="none" stroke={base} strokeWidth="6" strokeLinecap="round" />
+        <path d="M11 38 Q35 30 36 10" fill="none" stroke={accent} strokeWidth="2.8" strokeLinecap="round" />
+        <line x1="11" y1="38" x2="36" y2="10" stroke="#e2e8f0" strokeWidth="1.2" opacity="0.8" />
+        <line x1="10" y1="12" x2="37" y2="36" stroke="#f8fafc" strokeWidth="2.5" strokeLinecap="round" />
+        <polygon points="41,40 30,36 36,29" fill={accent} />
       </svg>
     );
   }
   if (item.slot === 'armor') {
     return (
-      <svg viewBox="0 0 40 40" width="32" height="32">
-        <path d="M9 12 L15 8 L20 12 L25 8 L31 12 L28 31 L20 35 L12 31 Z" fill={base} stroke={accent} strokeWidth="2" />
-        <polygon points="20,15 24,21 20,27 16,21" fill={accent} />
+      <svg viewBox="0 0 48 48" width="40" height="40">
+        <defs>
+          <linearGradient id={`g_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#64748b" />
+            <stop offset="50%" stopColor={base} />
+            <stop offset="100%" stopColor="#0f172a" />
+          </linearGradient>
+        </defs>
+        <path d="M9 15 L17 9 L24 14 L31 9 L39 15 L35 38 L24 43 L13 38 Z" fill={`url(#g_${uid})`} stroke={accent} strokeWidth="2" />
+        <path d="M16 20 H32 M17 26 H31 M19 32 H29" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <polygon points="24,16 28,23 24,30 20,23" fill={accent} />
       </svg>
     );
   }
   if (item.slot === 'relic') {
     return (
-      <svg viewBox="0 0 40 40" width="32" height="32">
-        <polygon points="20,5 31,18 20,35 9,18" fill={base} stroke={accent} strokeWidth="2.2" />
-        <polygon points="20,11 25,18 20,27 15,18" fill={accent} opacity="0.85" />
+      <svg viewBox="0 0 48 48" width="40" height="40">
+        <defs>
+          <radialGradient id={`g_${uid}`} cx="40%" cy="35%" r="60%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="35%" stopColor={accent} />
+            <stop offset="100%" stopColor={base} />
+          </radialGradient>
+        </defs>
+        <polygon points="24,5 38,21 24,43 10,21" fill={`url(#g_${uid})`} stroke="#fef3c7" strokeWidth="1.6" />
+        <polygon points="24,12 31,21 24,34 17,21" fill="#ffffff" opacity="0.32" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 40 40" width="32" height="32">
-      <circle cx="20" cy="20" r="10" fill={base} stroke={accent} strokeWidth="2.2" />
-      <path d="M6 17 Q11 10 15 17 M34 17 Q29 10 25 17" fill="none" stroke={accent} strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="17" cy="19" r="2" fill="#fff" />
-      <circle cx="23" cy="19" r="2" fill="#fff" />
+    <svg viewBox="0 0 48 48" width="40" height="40">
+      <defs>
+        <radialGradient id={`g_${uid}`} cx="45%" cy="40%" r="55%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="45%" stopColor={accent} />
+          <stop offset="100%" stopColor={base} />
+        </radialGradient>
+      </defs>
+      <path d="M5 20 Q12 8 18 20 M43 20 Q36 8 30 20" fill="none" stroke={accent} strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="24" cy="24" r="12" fill={`url(#g_${uid})`} stroke="#f8fafc" strokeWidth="1.5" />
+      <circle cx="20" cy="23" r="2.2" fill="#0f172a" />
+      <circle cx="28" cy="23" r="2.2" fill="#0f172a" />
     </svg>
   );
 }
@@ -128,6 +223,7 @@ export default function VoidWardenGame({
   const [selectedItemId, setSelectedItemId] = useState<string>(
     (initialProfile || DEFAULT_PROFILE).equipped.weapon
   );
+  const [showcaseTilt, setShowcaseTilt] = useState<number>(0);
   const [joyVisual, setJoyVisual] = useState<{
     active: boolean;
     originX: number;
@@ -140,7 +236,6 @@ export default function VoidWardenGame({
   const showcaseDragId = useRef<number | null>(null);
   const showcaseLastX = useRef<number>(0);
 
-  // Mount Three.js WebGL2 Engine
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -171,7 +266,6 @@ export default function VoidWardenGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Desktop keyboard controls (WASD / Arrows + 1-4 / Space + I for Inventory)
   useEffect(() => {
     const updateKeyJoy = () => {
       const k = keysRef.current;
@@ -220,7 +314,6 @@ export default function VoidWardenGame({
     };
   }, [hud]);
 
-  // Floating thumb joystick & showcase rotation pointer handlers
   const handleArenaPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!hud) return;
     if (hud.mode === 'inventory') {
@@ -246,7 +339,7 @@ export default function VoidWardenGame({
     if (showcaseDragId.current === e.pointerId) {
       const dx = e.clientX - showcaseLastX.current;
       showcaseLastX.current = e.clientX;
-      engineRef.current?.rotateShowcase(dx);
+      setShowcaseTilt((prev) => Math.max(-24, Math.min(24, prev + dx * 0.25)));
       return;
     }
     if (joyPointerId.current !== e.pointerId) return;
@@ -281,6 +374,11 @@ export default function VoidWardenGame({
     [profile.level, profile.equipped]
   );
 
+  const equippedWeapon = getItemById(profile.equipped.weapon);
+  const equippedArmor = getItemById(profile.equipped.armor);
+  const showcaseAuraColor = equippedWeapon?.visual.glowColor || '#38e1ff';
+  const showcaseSecondaryGlow = equippedArmor?.visual.glowColor || '#38bdf8';
+
   const tabItems = useMemo(() => ITEMS.filter((i) => i.slot === invTab), [invTab]);
   const selectedItem = useMemo(
     () => ITEMS.find((i) => i.id === selectedItemId) || tabItems[0],
@@ -301,7 +399,7 @@ export default function VoidWardenGame({
         width: '100vw',
         height: '100vh',
         overflow: 'hidden',
-        background: '#061b18',
+        background: '#06201b',
         fontFamily: 'Georgia, "Times New Roman", serif',
         color: '#f5ead6',
         touchAction: 'none',
@@ -311,7 +409,7 @@ export default function VoidWardenGame({
         overscrollBehavior: 'none',
       }}
     >
-      {/* Full-screen 3D Three.js WebGL2 Viewport */}
+      {/* Full-screen 3D Three.js WebGL2 + UnrealBloomPass Viewport */}
       <canvas
         ref={canvasRef}
         style={{
@@ -323,7 +421,7 @@ export default function VoidWardenGame({
         }}
       />
 
-      {/* Interactive Touch Surface (Floating Joystick / 3D Hero Spin) */}
+      {/* Interactive Touch Surface (Floating Joystick / Hero Showcase Parallax) */}
       <div
         onPointerDown={handleArenaPointerDown}
         onPointerMove={handleArenaPointerMove}
@@ -338,7 +436,7 @@ export default function VoidWardenGame({
         }}
       />
 
-      {/* Floating Runic Joystick Indicator */}
+      {/* Floating Runic Joystick */}
       {joyVisual.active && hud?.mode === 'playing' && (
         <div
           style={{
@@ -348,9 +446,9 @@ export default function VoidWardenGame({
             width: 108,
             height: 108,
             borderRadius: '50%',
-            border: '2px solid rgba(56, 225, 255, 0.55)',
+            border: '2px solid rgba(56, 225, 255, 0.58)',
             background: 'radial-gradient(circle, rgba(14, 165, 233, 0.16) 0%, rgba(6, 15, 26, 0.45) 100%)',
-            boxShadow: '0 0 20px rgba(56, 225, 255, 0.25)',
+            boxShadow: '0 0 22px rgba(56, 225, 255, 0.28)',
             pointerEvents: 'none',
             zIndex: 8,
           }}
@@ -363,15 +461,15 @@ export default function VoidWardenGame({
               width: 44,
               height: 44,
               borderRadius: '50%',
-              background: 'radial-gradient(circle at 35% 35%, #a5f3fc, #0284c7)',
-              border: '2px solid #e0f2fe',
-              boxShadow: '0 0 16px rgba(56, 246, 255, 0.75)',
+              background: 'radial-gradient(circle at 35% 35%, #e0f2fe, #0284c7)',
+              border: '2px solid #ffffff',
+              boxShadow: '0 0 18px rgba(56, 246, 255, 0.85)',
             }}
           />
         </div>
       )}
 
-      {/* Projected 3D Floating Damage Numbers & Popups */}
+      {/* Floating 3D Damage Numbers */}
       {hud?.mode === 'playing' && (
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 9, overflow: 'hidden' }}>
           {hud.popups.map((p) => {
@@ -399,7 +497,7 @@ export default function VoidWardenGame({
                   position: 'absolute',
                   left: `${p.x * 100}%`,
                   top: `${p.y * 100}%`,
-                  transform: `translate(-50%, -50%) scale(${isCrit ? 1.25 : isLvl ? 1.3 : 1})`,
+                  transform: `translate(-50%, -50%) scale(${isCrit ? 1.28 : isLvl ? 1.32 : 1})`,
                   opacity: alpha,
                   fontFamily: 'system-ui, -apple-system, sans-serif',
                   fontWeight: 900,
@@ -407,7 +505,7 @@ export default function VoidWardenGame({
                   color,
                   letterSpacing: isLvl ? 1.5 : 0.3,
                   textShadow:
-                    '0 2px 4px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.9), -1px -1px 0 #000, 1px 1px 0 #000',
+                    '0 2px 4px rgba(0,0,0,0.98), 0 0 10px rgba(0,0,0,0.95), -1px -1px 0 #000, 1px 1px 0 #000',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -433,42 +531,47 @@ export default function VoidWardenGame({
             zIndex: 12,
           }}
         >
-          {/* Left: Hero Portrait Medallion + Bag Button */}
+          {/* Left: High-Detail Painted Hero Portrait Medallion + Armory Button */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
             <button
+              type="button"
               onClick={() => engineRef.current?.setMode('inventory')}
               style={{
                 position: 'relative',
-                width: 52,
-                height: 52,
+                width: 54,
+                height: 54,
                 borderRadius: '50%',
-                border: '2.5px solid #c59648',
-                background: 'radial-gradient(circle at 40% 30%, #1e3a5f, #090d16)',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.75), inset 0 0 12px rgba(56,225,255,0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
+                border: '2.5px solid #d4a353',
+                background: '#090d16',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.85), 0 0 12px rgba(56,225,255,0.35)',
                 padding: 0,
+                cursor: 'pointer',
+                overflow: 'visible',
+                touchAction: 'manipulation',
               }}
             >
-              <svg viewBox="0 0 36 36" width="34" height="34">
-                <path d="M8 29 C9 20 13 17 18 17 C23 17 27 20 28 29" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
-                <polygon points="10,14 13,6 16,12 18,4 20,12 23,6 26,14" fill="#94a3b8" stroke="#38f6ff" strokeWidth="1" />
-                <circle cx="15" cy="17" r="1.8" fill="#38f6ff" />
-                <circle cx="21" cy="17" r="1.8" fill="#38f6ff" />
-              </svg>
+              <img
+                src={ART_ASSETS.heroPortrait}
+                alt="Void Warden"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  display: 'block',
+                }}
+              />
               <span
                 style={{
                   position: 'absolute',
                   bottom: -4,
                   right: -4,
-                  background: '#1c1917',
+                  background: 'linear-gradient(180deg, #292524, #0c0a09)',
                   border: '1.5px solid #eab308',
                   borderRadius: 10,
                   padding: '1px 5px',
                   fontSize: 10,
-                  fontWeight: 800,
+                  fontWeight: 900,
                   fontFamily: 'system-ui, sans-serif',
                   color: '#fde047',
                 }}
@@ -480,15 +583,15 @@ export default function VoidWardenGame({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div
                 style={{
-                  background: 'rgba(10, 10, 14, 0.78)',
-                  border: '1px solid rgba(197, 150, 72, 0.45)',
+                  background: 'rgba(12, 10, 14, 0.82)',
+                  border: '1px solid rgba(212, 163, 83, 0.5)',
                   borderRadius: 8,
                   padding: '4px 9px',
                   fontSize: 11,
                   fontFamily: 'system-ui, sans-serif',
                 }}
               >
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 800 }}>
                   <span style={{ color: '#fbbf24' }}>RIFT {hud.riftTier}</span>
                   <span style={{ color: '#fde68a' }}>✦ {hud.gold}</span>
                 </div>
@@ -513,13 +616,14 @@ export default function VoidWardenGame({
               </div>
 
               <button
+                type="button"
                 onClick={() => engineRef.current?.setMode('inventory')}
                 style={{
                   alignSelf: 'flex-start',
                   background: hud.hasNewLoot
                     ? 'linear-gradient(180deg, #b45309, #78350f)'
-                    : 'rgba(18, 16, 22, 0.86)',
-                  border: `1.5px solid ${hud.hasNewLoot ? '#fde047' : '#856536'}`,
+                    : 'linear-gradient(180deg, rgba(32, 26, 22, 0.92), rgba(14, 12, 16, 0.95))',
+                  border: `1.5px solid ${hud.hasNewLoot ? '#fde047' : '#a17c42'}`,
                   borderRadius: 7,
                   padding: '4px 10px',
                   color: '#fef3c7',
@@ -528,7 +632,8 @@ export default function VoidWardenGame({
                   fontFamily: 'system-ui, sans-serif',
                   letterSpacing: 0.6,
                   cursor: 'pointer',
-                  boxShadow: hud.hasNewLoot ? '0 0 14px rgba(251, 191, 36, 0.65)' : 'none',
+                  touchAction: 'manipulation',
+                  boxShadow: hud.hasNewLoot ? '0 0 14px rgba(251, 191, 36, 0.7)' : '0 2px 8px rgba(0,0,0,0.6)',
                 }}
               >
                 {hud.hasNewLoot ? '✦ ARMORY (NEW!)' : 'ARMORY'}
@@ -536,7 +641,7 @@ export default function VoidWardenGame({
             </div>
           </div>
 
-          {/* Right: Circular Minimap + Mute */}
+          {/* Right: Circular Dungeon Minimap + Mute */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'auto' }}>
             <div
               style={{
@@ -544,21 +649,21 @@ export default function VoidWardenGame({
                 width: 68,
                 height: 68,
                 borderRadius: '50%',
-                border: '2.5px solid #a17c42',
+                border: '2.5px solid #b58d4b',
                 background:
-                  'radial-gradient(circle, rgba(34, 30, 26, 0.92) 0%, rgba(11, 24, 22, 0.96) 72%, rgba(127, 29, 29, 0.7) 100%)',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.8), inset 0 0 12px rgba(0,0,0,0.75)',
+                  'radial-gradient(circle, rgba(38, 32, 26, 0.92) 0%, rgba(11, 24, 22, 0.96) 72%, rgba(127, 29, 29, 0.72) 100%)',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.85), inset 0 0 12px rgba(0,0,0,0.8)',
                 overflow: 'hidden',
               }}
             >
               <svg viewBox="-1.15 -1.15 2.3 2.3" width="68" height="68">
-                <circle cx="0" cy="0" r="0.98" fill="none" stroke="rgba(220,38,38,0.55)" strokeWidth="0.06" />
+                <circle cx="0" cy="0" r="0.98" fill="none" stroke="rgba(239,68,68,0.6)" strokeWidth="0.06" />
                 {hud.minimap.map((ent, idx) => {
                   if (ent.kind === 'player') {
                     return <circle key={idx} cx={ent.x} cy={ent.z} r="0.12" fill="#38f6ff" stroke="#fff" strokeWidth="0.04" />;
                   }
                   if (ent.kind === 'boss') {
-                    return <circle key={idx} cx={ent.x} cy={ent.z} r="0.19" fill="#ef4444" stroke="#fde047" strokeWidth="0.05" />;
+                    return <circle key={idx} cx={ent.x} cy={ent.z} r="0.2" fill="#ef4444" stroke="#fde047" strokeWidth="0.05" />;
                   }
                   if (ent.kind === 'chest') {
                     return <rect key={idx} x={ent.x - 0.11} y={ent.z - 0.11} width="0.22" height="0.22" fill="#fbbf24" />;
@@ -571,7 +676,7 @@ export default function VoidWardenGame({
                       key={idx}
                       cx={ent.x}
                       cy={ent.z}
-                      r={ent.kind === 'elite' ? '0.11' : '0.07'}
+                      r={ent.kind === 'elite' ? '0.11' : '0.075'}
                       fill={ent.kind === 'elite' ? '#f97316' : '#f87171'}
                     />
                   );
@@ -580,10 +685,11 @@ export default function VoidWardenGame({
             </div>
 
             <button
+              type="button"
               onClick={() => engineRef.current?.setMuted(!profile.muted)}
               style={{
-                background: 'rgba(12, 12, 16, 0.8)',
-                border: '1px solid rgba(197, 150, 72, 0.45)',
+                background: 'rgba(12, 12, 16, 0.85)',
+                border: '1px solid rgba(212, 163, 83, 0.5)',
                 borderRadius: 7,
                 padding: '3px 8px',
                 color: '#e5d4b3',
@@ -591,6 +697,7 @@ export default function VoidWardenGame({
                 fontWeight: 700,
                 fontFamily: 'system-ui, sans-serif',
                 cursor: 'pointer',
+                touchAction: 'manipulation',
               }}
             >
               {profile.muted ? 'SFX OFF' : 'SFX ON'}
@@ -604,10 +711,10 @@ export default function VoidWardenGame({
         <div
           style={{
             position: 'absolute',
-            top: padTop + (hud.boss ? 58 : 60),
+            top: padTop + (hud.boss ? 84 : 78),
             left: '50%',
             transform: 'translateX(-50%)',
-            width: 'min(88vw, 350px)',
+            width: 'min(82vw, 316px)',
             pointerEvents: 'none',
             zIndex: 11,
             textAlign: 'center',
@@ -617,11 +724,11 @@ export default function VoidWardenGame({
             <div>
               <div
                 style={{
-                  fontSize: 16,
-                  fontWeight: 800,
+                  fontSize: 17,
+                  fontWeight: 900,
                   color: '#fef2f2',
-                  textShadow: '0 2px 8px #000, 0 0 12px rgba(239,68,68,0.65)',
-                  letterSpacing: 0.6,
+                  textShadow: '0 2px 10px #000, 0 0 14px rgba(239,68,68,0.75)',
+                  letterSpacing: 0.7,
                 }}
               >
                 {hud.boss.name}
@@ -640,12 +747,12 @@ export default function VoidWardenGame({
               <div
                 style={{
                   position: 'relative',
-                  height: 15,
+                  height: 16,
                   borderRadius: 8,
-                  background: 'rgba(15, 6, 8, 0.88)',
-                  border: '1.5px solid #b91c1c',
+                  background: 'rgba(15, 6, 8, 0.9)',
+                  border: '1.5px solid #dc2626',
                   overflow: 'hidden',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.75)',
+                  boxShadow: '0 4px 18px rgba(0,0,0,0.85)',
                 }}
               >
                 <div
@@ -664,7 +771,7 @@ export default function VoidWardenGame({
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: 10,
-                    fontWeight: 800,
+                    fontWeight: 900,
                     fontFamily: 'system-ui, sans-serif',
                     color: '#fff',
                     textShadow: '0 1px 3px #000',
@@ -678,8 +785,8 @@ export default function VoidWardenGame({
             <div
               style={{
                 display: 'inline-block',
-                background: 'rgba(10, 10, 14, 0.72)',
-                border: '1px solid rgba(197, 150, 72, 0.35)',
+                background: 'rgba(12, 10, 14, 0.78)',
+                border: '1px solid rgba(212, 163, 83, 0.45)',
                 borderRadius: 999,
                 padding: '4px 14px',
                 fontSize: 11,
@@ -695,12 +802,12 @@ export default function VoidWardenGame({
         </div>
       )}
 
-      {/* CINEMATIC STAGE / LEVEL / VICTORY / DEFEAT BANNER */}
+      {/* CINEMATIC STAGE / VICTORY / DEFEAT BANNER */}
       {hud?.banner && hud.mode !== 'title' && hud.mode !== 'inventory' && (
         <div
           style={{
             position: 'absolute',
-            top: hud.mode === 'playing' ? '34%' : '32%',
+            top: hud.mode === 'playing' ? '30%' : '34%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
             width: '92%',
@@ -710,20 +817,18 @@ export default function VoidWardenGame({
             zIndex: 18,
             padding: '18px 20px',
             background:
-              hud.banner.tone === 'victory'
-                ? 'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(16,12,8,0.92) 18%, rgba(16,12,8,0.92) 82%, rgba(0,0,0,0) 100%)'
-                : 'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(12,10,14,0.86) 20%, rgba(12,10,14,0.86) 80%, rgba(0,0,0,0) 100%)',
-            borderTop: `1px solid ${hud.banner.tone === 'defeat' ? 'rgba(239,68,68,0.6)' : 'rgba(217,172,96,0.65)'}`,
-            borderBottom: `1px solid ${hud.banner.tone === 'defeat' ? 'rgba(239,68,68,0.6)' : 'rgba(217,172,96,0.65)'}`,
+              'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(12,9,12,0.92) 18%, rgba(12,9,12,0.92) 82%, rgba(0,0,0,0) 100%)',
+            borderTop: `1.5px solid ${hud.banner.tone === 'defeat' ? 'rgba(239,68,68,0.65)' : 'rgba(217,172,96,0.72)'}`,
+            borderBottom: `1.5px solid ${hud.banner.tone === 'defeat' ? 'rgba(239,68,68,0.65)' : 'rgba(217,172,96,0.72)'}`,
           }}
         >
           <div
             style={{
-              fontSize: hud.banner.tone === 'victory' ? 25 : 22,
+              fontSize: hud.banner.tone === 'victory' ? 25 : 21,
               fontWeight: 900,
-              letterSpacing: 2.5,
+              letterSpacing: 2.4,
               color: hud.banner.tone === 'defeat' ? '#fca5a5' : '#fef3c7',
-              textShadow: '0 2px 14px rgba(0,0,0,0.95), 0 0 18px rgba(245,158,11,0.45)',
+              textShadow: '0 2px 14px rgba(0,0,0,0.95), 0 0 18px rgba(245,158,11,0.5)',
             }}
           >
             {hud.banner.title}
@@ -743,22 +848,25 @@ export default function VoidWardenGame({
           {(hud.mode === 'victory' || hud.mode === 'defeat') && (
             <div style={{ marginTop: 18, display: 'flex', justifyContent: 'center', gap: 10 }}>
               <button
+                type="button"
                 onClick={() => engineRef.current?.setMode('inventory')}
                 style={{
                   padding: '10px 16px',
                   borderRadius: 8,
-                  border: '1.5px solid #c59648',
-                  background: 'rgba(28, 22, 18, 0.92)',
+                  border: '1.5px solid #d4a353',
+                  background: 'rgba(28, 22, 18, 0.94)',
                   color: '#fde68a',
                   fontWeight: 800,
                   fontSize: 13,
                   fontFamily: 'system-ui, sans-serif',
                   cursor: 'pointer',
+                  touchAction: 'manipulation',
                 }}
               >
                 ARMORY
               </button>
               <button
+                type="button"
                 onClick={() =>
                   engineRef.current?.startRun(hud.mode === 'victory' ? hud.riftTier + 1 : hud.riftTier)
                 }
@@ -773,7 +881,8 @@ export default function VoidWardenGame({
                   fontFamily: 'system-ui, sans-serif',
                   letterSpacing: 0.8,
                   cursor: 'pointer',
-                  boxShadow: '0 0 18px rgba(220,38,38,0.55)',
+                  touchAction: 'manipulation',
+                  boxShadow: '0 0 18px rgba(220,38,38,0.6)',
                 }}
               >
                 {hud.mode === 'victory' ? `ENTER RIFT ${hud.riftTier + 1}` : 'RISE AGAIN'}
@@ -789,7 +898,7 @@ export default function VoidWardenGame({
           onClick={() => engineRef.current?.setMode('inventory')}
           style={{
             position: 'absolute',
-            bottom: padBot + 102,
+            bottom: padBot + 104,
             left: '50%',
             transform: 'translateX(-50%)',
             background: RARITY_COLORS[hud.recentLoot.rarity].bg,
@@ -806,11 +915,13 @@ export default function VoidWardenGame({
             whiteSpace: 'nowrap',
           }}
         >
-          ✦ Looted: <span style={{ color: RARITY_COLORS[hud.recentLoot.rarity].glow }}>{hud.recentLoot.name}</span> · Tap to Equip
+          ✦ Looted:{' '}
+          <span style={{ color: RARITY_COLORS[hud.recentLoot.rarity].glow }}>{hud.recentLoot.name}</span> · Tap to
+          Equip
         </div>
       )}
 
-      {/* BOTTOM DIABLO-STYLE ORNATE ACTION BAR (HP GLOBE · 5 SKILLS · MANA GLOBE) */}
+      {/* BOTTOM DIABLO-STYLE ORNATE ACTION BAR */}
       {hud && hud.mode === 'playing' && (
         <div
           style={{
@@ -830,12 +941,12 @@ export default function VoidWardenGame({
           <div
             style={{
               position: 'relative',
-              width: 64,
-              height: 64,
+              width: 66,
+              height: 66,
               borderRadius: '50%',
-              border: '3px solid #6b5332',
+              border: '3px solid #8a6a3b',
               background: '#190608',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.9), inset 0 0 14px rgba(0,0,0,0.9)',
+              boxShadow: '0 4px 18px rgba(0,0,0,0.95), inset 0 0 16px rgba(0,0,0,0.92), 0 0 10px rgba(220,38,38,0.35)',
               overflow: 'hidden',
               flexShrink: 0,
             }}
@@ -847,8 +958,8 @@ export default function VoidWardenGame({
                 right: 0,
                 bottom: 0,
                 height: `${hpPct}%`,
-                background: 'linear-gradient(180deg, #ef4444 0%, #b91c1c 55%, #7f1d1d 100%)',
-                boxShadow: '0 -4px 12px rgba(248, 113, 113, 0.7)',
+                background: 'linear-gradient(180deg, #f87171 0%, #dc2626 42%, #7f1d1d 100%)',
+                boxShadow: '0 -4px 14px rgba(248, 113, 113, 0.78)',
                 transition: 'height 0.14s ease-out',
               }}
             />
@@ -857,10 +968,10 @@ export default function VoidWardenGame({
                 position: 'absolute',
                 top: 6,
                 left: 10,
-                width: 18,
+                width: 19,
                 height: 11,
                 borderRadius: '50%',
-                background: 'rgba(255,255,255,0.28)',
+                background: 'rgba(255,255,255,0.32)',
                 transform: 'rotate(-24deg)',
               }}
             />
@@ -880,11 +991,11 @@ export default function VoidWardenGame({
               }}
             >
               <span>{hud.hp}</span>
-              <span style={{ fontSize: 8, opacity: 0.78 }}>HP</span>
+              <span style={{ fontSize: 8, opacity: 0.8 }}>HP</span>
             </div>
           </div>
 
-          {/* Center Ornate 5-Skill Bar */}
+          {/* Center Sculpted Iron 5-Skill Bar */}
           <div
             style={{
               display: 'flex',
@@ -892,9 +1003,9 @@ export default function VoidWardenGame({
               gap: 5,
               padding: '6px 7px',
               borderRadius: 12,
-              background: 'linear-gradient(180deg, rgba(31, 26, 24, 0.96), rgba(13, 11, 14, 0.98))',
-              border: '2px solid #785b35',
-              boxShadow: '0 6px 22px rgba(0,0,0,0.85), inset 0 1px 0 rgba(251, 191, 36, 0.28)',
+              background: 'linear-gradient(180deg, rgba(38, 30, 24, 0.96), rgba(14, 11, 13, 0.98))',
+              border: '2px solid #967240',
+              boxShadow: '0 6px 24px rgba(0,0,0,0.9), inset 0 1px 0 rgba(251, 191, 36, 0.35)',
               pointerEvents: 'auto',
             }}
           >
@@ -905,6 +1016,7 @@ export default function VoidWardenGame({
               const cdPct = onCd ? (sk.cooldown / sk.maxCooldown) * 100 : 0;
               return (
                 <button
+                  type="button"
                   key={sk.id}
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -915,11 +1027,9 @@ export default function VoidWardenGame({
                     width: 46,
                     height: 46,
                     borderRadius: 8,
-                    border: `2px solid ${disabled ? '#3f3f46' : sk.accent}`,
-                    background: disabled
-                      ? 'linear-gradient(180deg, #18181b, #09090b)'
-                      : 'radial-gradient(circle at 50% 35%, #1e293b, #090d16)',
-                    boxShadow: disabled ? 'none' : `0 0 12px ${sk.accent}55`,
+                    border: `2px solid ${disabled ? '#3f3f46' : '#c79a4c'}`,
+                    background: '#090b10',
+                    boxShadow: disabled ? 'none' : `0 0 12px ${sk.accent}55, inset 0 0 6px ${sk.accent}44`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -938,7 +1048,7 @@ export default function VoidWardenGame({
                         right: 0,
                         bottom: 0,
                         height: `${cdPct}%`,
-                        background: 'rgba(0, 0, 0, 0.72)',
+                        background: 'rgba(0, 0, 0, 0.76)',
                       }}
                     />
                   )}
@@ -964,9 +1074,9 @@ export default function VoidWardenGame({
                         right: 3,
                         fontFamily: 'system-ui, sans-serif',
                         fontSize: 8,
-                        fontWeight: 800,
-                        color: '#7dd3fc',
-                        textShadow: '0 1px 2px #000',
+                        fontWeight: 900,
+                        color: '#bae6fd',
+                        textShadow: '0 1px 3px #000',
                       }}
                     >
                       {sk.manaCost}
@@ -977,16 +1087,16 @@ export default function VoidWardenGame({
             })}
           </div>
 
-          {/* Cobalt Mana / Aether Globe */}
+          {/* Cobalt Mana Globe */}
           <div
             style={{
               position: 'relative',
-              width: 64,
-              height: 64,
+              width: 66,
+              height: 66,
               borderRadius: '50%',
-              border: '3px solid #6b5332',
+              border: '3px solid #8a6a3b',
               background: '#060c1d',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.9), inset 0 0 14px rgba(0,0,0,0.9)',
+              boxShadow: '0 4px 18px rgba(0,0,0,0.95), inset 0 0 16px rgba(0,0,0,0.92), 0 0 10px rgba(37,99,235,0.35)',
               overflow: 'hidden',
               flexShrink: 0,
             }}
@@ -998,8 +1108,8 @@ export default function VoidWardenGame({
                 right: 0,
                 bottom: 0,
                 height: `${manaPct}%`,
-                background: 'linear-gradient(180deg, #38bdf8 0%, #2563eb 55%, #1e3a8a 100%)',
-                boxShadow: '0 -4px 12px rgba(56, 189, 248, 0.7)',
+                background: 'linear-gradient(180deg, #60efff 0%, #2563eb 48%, #1e3a8a 100%)',
+                boxShadow: '0 -4px 14px rgba(56, 189, 248, 0.78)',
                 transition: 'height 0.14s ease-out',
               }}
             />
@@ -1008,10 +1118,10 @@ export default function VoidWardenGame({
                 position: 'absolute',
                 top: 6,
                 left: 10,
-                width: 18,
+                width: 19,
                 height: 11,
                 borderRadius: '50%',
-                background: 'rgba(255,255,255,0.28)',
+                background: 'rgba(255,255,255,0.32)',
                 transform: 'rotate(-24deg)',
               }}
             />
@@ -1031,13 +1141,13 @@ export default function VoidWardenGame({
               }}
             >
               <span>{hud.mana}</span>
-              <span style={{ fontSize: 8, opacity: 0.78 }}>MP</span>
+              <span style={{ fontSize: 8, opacity: 0.8 }}>MP</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* TITLE OVERLAY (Floats over live animated torchlit 3D dungeon) */}
+      {/* TITLE OVERLAY */}
       {(!hud || hud.mode === 'title') && (
         <div
           style={{
@@ -1047,12 +1157,12 @@ export default function VoidWardenGame({
             flexDirection: 'column',
             justifyContent: 'space-between',
             alignItems: 'center',
-            paddingTop: padTop + 42,
-            paddingBottom: padBot + 42,
+            paddingTop: padTop + 34,
+            paddingBottom: padBot + 34,
             paddingLeft: 24,
             paddingRight: 24,
             background:
-              'linear-gradient(180deg, rgba(4,10,12,0.72) 0%, rgba(4,10,12,0.12) 45%, rgba(6,8,12,0.86) 100%)',
+              'linear-gradient(180deg, rgba(4,10,12,0.74) 0%, rgba(4,10,12,0.08) 44%, rgba(6,8,12,0.88) 100%)',
             zIndex: 20,
             pointerEvents: 'auto',
           }}
@@ -1065,7 +1175,7 @@ export default function VoidWardenGame({
                 fontWeight: 800,
                 letterSpacing: 3.5,
                 color: '#38e1ff',
-                textShadow: '0 0 12px rgba(56, 225, 255, 0.75)',
+                textShadow: '0 0 12px rgba(56, 225, 255, 0.78)',
               }}
             >
               SHATTERED OBSIDIAN SANCTUM
@@ -1092,7 +1202,7 @@ export default function VoidWardenGame({
                 textShadow: '0 2px 6px #000',
               }}
             >
-              3D Dark-Fantasy Action RPG · Rift Tier {profile.highestRift}
+              HD Dark-Fantasy Action RPG · Rift Tier {profile.highestRift}
             </div>
           </div>
 
@@ -1101,7 +1211,7 @@ export default function VoidWardenGame({
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 12,
+              gap: 10,
               width: '100%',
               maxWidth: 320,
               pointerEvents: 'auto',
@@ -1128,34 +1238,55 @@ export default function VoidWardenGame({
               ENTER THE RIFT
             </button>
 
-            <button
-              type="button"
-              onClick={() => engineRef.current?.setMode('inventory')}
-              style={{
-                width: '100%',
-                padding: '11px 20px',
-                borderRadius: 10,
-                border: '1.5px solid #9a743b',
-                background: 'rgba(18, 16, 20, 0.88)',
-                color: '#f3d9a4',
-                fontSize: 13,
-                fontWeight: 800,
-                fontFamily: 'system-ui, sans-serif',
-                letterSpacing: 1.4,
-                cursor: 'pointer',
-                touchAction: 'manipulation',
-              }}
-            >
-              ARMORY & 3D HERO (LV.{profile.level})
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, width: '100%' }}>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.startBossRush(profile.highestRift)}
+                style={{
+                  padding: '11px 10px',
+                  borderRadius: 10,
+                  border: '1.5px solid #dc2626',
+                  background: 'rgba(42, 12, 12, 0.9)',
+                  color: '#fca5a5',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  fontFamily: 'system-ui, sans-serif',
+                  letterSpacing: 0.9,
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                }}
+              >
+                DRAGON BOSS
+              </button>
+
+              <button
+                type="button"
+                onClick={() => engineRef.current?.setMode('inventory')}
+                style={{
+                  padding: '11px 10px',
+                  borderRadius: 10,
+                  border: '1.5px solid #a17c42',
+                  background: 'rgba(18, 16, 20, 0.9)',
+                  color: '#f3d9a4',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  fontFamily: 'system-ui, sans-serif',
+                  letterSpacing: 0.9,
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                }}
+              >
+                ARMORY (LV.{profile.level})
+              </button>
+            </div>
 
             <div
               style={{
                 fontSize: 11,
                 fontFamily: 'system-ui, sans-serif',
-                color: '#9ca3af',
+                color: '#cbd5e1',
                 textAlign: 'center',
-                lineHeight: 1.45,
+                textShadow: '0 1px 4px #000',
               }}
             >
               Drag anywhere to move · Auto-fires frost bolts · Tap skills to cast
@@ -1164,7 +1295,7 @@ export default function VoidWardenGame({
         </div>
       )}
 
-      {/* LIVE 3D INVENTORY / ARMORY SHOWCASE OVERLAY (Hero visible on left, ornate dark-iron grid on right!) */}
+      {/* HIGH-DETAIL ARMORY / INVENTORY SHOWCASE (Full Sculpted Hero on Left + Ornate Diablo Grid on Right) */}
       {hud?.mode === 'inventory' && (
         <div
           style={{
@@ -1172,9 +1303,52 @@ export default function VoidWardenGame({
             inset: 0,
             pointerEvents: 'none',
             zIndex: 22,
+            background:
+              'radial-gradient(circle at 26% 52%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 36, 28, 0.55) 55%, rgba(4, 14, 14, 0.85) 100%)',
           }}
         >
-          {/* Top Back Bar */}
+          {/* Left-side High-Detail Sculpted Full-Body Hero Showcase */}
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: padTop + 54,
+              bottom: padBot + 24,
+              width: '48vw',
+              maxWidth: 230,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            {/* Luminous equipment aura behind hero */}
+            <div
+              style={{
+                position: 'absolute',
+                width: 190,
+                height: 290,
+                borderRadius: '50%',
+                background: `radial-gradient(circle, ${showcaseAuraColor}55 0%, ${showcaseSecondaryGlow}22 50%, transparent 75%)`,
+                filter: 'blur(18px)',
+              }}
+            />
+            <img
+              src={ART_ASSETS.heroShowcase}
+              alt="Void Warden Hero"
+              style={{
+                position: 'relative',
+                width: '104%',
+                maxHeight: '78vh',
+                objectFit: 'contain',
+                transform: `perspective(600px) rotateY(${showcaseTilt}deg)`,
+                filter: `drop-shadow(0 14px 20px rgba(0,0,0,0.92)) drop-shadow(0 0 18px ${showcaseAuraColor}66)`,
+                transition: 'transform 0.08s ease-out',
+              }}
+            />
+          </div>
+
+          {/* Top Bar */}
           <div
             style={{
               position: 'absolute',
@@ -1188,18 +1362,20 @@ export default function VoidWardenGame({
             }}
           >
             <button
+              type="button"
               onClick={() => engineRef.current?.setMode(hud.kills > 0 || hud.boss ? 'playing' : 'title')}
               style={{
                 padding: '8px 14px',
                 borderRadius: 8,
-                border: '1.5px solid #b08846',
-                background: 'rgba(15, 14, 18, 0.88)',
+                border: '1.5px solid #c59648',
+                background: 'rgba(15, 14, 18, 0.9)',
                 color: '#fef3c7',
                 fontWeight: 800,
                 fontSize: 12,
                 fontFamily: 'system-ui, sans-serif',
                 letterSpacing: 1,
                 cursor: 'pointer',
+                touchAction: 'manipulation',
               }}
             >
               ← BACK
@@ -1207,8 +1383,8 @@ export default function VoidWardenGame({
 
             <div
               style={{
-                background: 'rgba(12, 14, 18, 0.85)',
-                border: '1px solid rgba(197, 150, 72, 0.5)',
+                background: 'rgba(12, 14, 18, 0.88)',
+                border: '1px solid rgba(212, 163, 83, 0.55)',
                 borderRadius: 8,
                 padding: '6px 12px',
                 fontFamily: 'system-ui, sans-serif',
@@ -1221,33 +1397,33 @@ export default function VoidWardenGame({
             </div>
           </div>
 
-          {/* Left hint to rotate 3D hero */}
+          {/* Left parallax hint */}
           <div
             style={{
               position: 'absolute',
-              bottom: padBot + 16,
+              bottom: padBot + 14,
               left: 16,
               fontSize: 10,
               fontFamily: 'system-ui, sans-serif',
-              color: 'rgba(209, 250, 229, 0.82)',
+              color: 'rgba(209, 250, 229, 0.85)',
               textShadow: '0 1px 4px #000',
             }}
           >
-            ⟲ Drag hero to rotate
+            ⟲ Drag hero to tilt
           </div>
 
-          {/* Ornate Right-Side Diablo Inventory Window */}
+          {/* Right-side Ornate Dark-Iron Inventory Window */}
           <div
             style={{
               position: 'absolute',
               top: padTop + 56,
               right: 10,
               bottom: padBot + 14,
-              width: 'min(58vw, 278px)',
-              background: 'linear-gradient(180deg, rgba(22, 19, 22, 0.95) 0%, rgba(12, 10, 14, 0.97) 100%)',
-              border: '2px solid #8c6936',
+              width: 'min(55vw, 268px)',
+              background: 'linear-gradient(180deg, rgba(24, 20, 22, 0.95) 0%, rgba(12, 10, 14, 0.98) 100%)',
+              border: '2px solid #967240',
               borderRadius: 10,
-              boxShadow: '0 12px 34px rgba(0,0,0,0.88), inset 0 0 18px rgba(0,0,0,0.75)',
+              boxShadow: '0 14px 36px rgba(0,0,0,0.92), inset 0 0 18px rgba(0,0,0,0.78)',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -1258,16 +1434,15 @@ export default function VoidWardenGame({
               style={{
                 padding: '10px 12px 8px',
                 textAlign: 'center',
-                borderBottom: '1px solid rgba(197, 150, 72, 0.35)',
-                background: 'linear-gradient(180deg, rgba(66, 44, 22, 0.65), rgba(22, 18, 20, 0.2))',
+                borderBottom: '1px solid rgba(212, 163, 83, 0.4)',
+                background: 'linear-gradient(180deg, rgba(72, 48, 22, 0.72), rgba(22, 18, 20, 0.2))',
               }}
             >
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#fbbf24', letterSpacing: 1.5 }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#fbbf24', letterSpacing: 1.6 }}>
                 INVENTORY
               </div>
             </div>
 
-            {/* Category Tabs */}
             <div
               style={{
                 display: 'grid',
@@ -1280,6 +1455,7 @@ export default function VoidWardenGame({
                 const active = invTab === t.id;
                 return (
                   <button
+                    type="button"
                     key={t.id}
                     onClick={() => {
                       setInvTab(t.id);
@@ -1292,12 +1468,13 @@ export default function VoidWardenGame({
                       border: `1px solid ${active ? '#f59e0b' : '#3f362c'}`,
                       background: active
                         ? 'linear-gradient(180deg, #991b1b, #5c1010)'
-                        : 'rgba(26, 24, 28, 0.9)',
+                        : 'rgba(26, 24, 28, 0.92)',
                       color: active ? '#fffbeb' : '#a8a29e',
                       fontSize: 10,
                       fontWeight: 800,
                       fontFamily: 'system-ui, sans-serif',
                       cursor: 'pointer',
+                      touchAction: 'manipulation',
                     }}
                   >
                     {t.label}
@@ -1306,12 +1483,11 @@ export default function VoidWardenGame({
               })}
             </div>
 
-            {/* Item Slot Grid */}
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, 1fr)',
-                gridAutoRows: 'minmax(92px, auto)',
+                gridAutoRows: 'minmax(94px, auto)',
                 alignContent: 'start',
                 gap: 7,
                 padding: 8,
@@ -1326,6 +1502,7 @@ export default function VoidWardenGame({
                 const rar = RARITY_COLORS[item.rarity];
                 return (
                   <button
+                    type="button"
                     key={item.id}
                     onClick={() => setSelectedItemId(item.id)}
                     style={{
@@ -1338,8 +1515,10 @@ export default function VoidWardenGame({
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
+                      justifyContent: 'center',
                       gap: 4,
                       cursor: 'pointer',
+                      touchAction: 'manipulation',
                       opacity: owned ? 1 : 0.45,
                     }}
                   >
@@ -1390,13 +1569,12 @@ export default function VoidWardenGame({
               })}
             </div>
 
-            {/* Selected Item Inspector & Equip Action */}
             {selectedItem && (
               <div
                 style={{
-                  borderTop: '1px solid rgba(197, 150, 72, 0.35)',
+                  borderTop: '1px solid rgba(212, 163, 83, 0.4)',
                   padding: '9px 10px 10px',
-                  background: 'rgba(10, 9, 12, 0.94)',
+                  background: 'rgba(10, 9, 12, 0.96)',
                   fontFamily: 'system-ui, sans-serif',
                 }}
               >
@@ -1442,6 +1620,7 @@ export default function VoidWardenGame({
                 </div>
 
                 <button
+                  type="button"
                   disabled={
                     !profile.ownedItems.includes(selectedItem.id) ||
                     profile.equipped[selectedItem.slot] === selectedItem.id
@@ -1463,6 +1642,7 @@ export default function VoidWardenGame({
                     fontWeight: 900,
                     letterSpacing: 1,
                     cursor: profile.ownedItems.includes(selectedItem.id) ? 'pointer' : 'default',
+                    touchAction: 'manipulation',
                   }}
                 >
                   {!profile.ownedItems.includes(selectedItem.id)
